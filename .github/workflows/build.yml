@@ -66,13 +66,45 @@ jobs:
           echo "IMAGE_REGISTRY=${IMAGE_REGISTRY,,}" >> ${GITHUB_ENV}
           echo "IMAGE_NAME=${IMAGE_NAME,,}" >> ${GITHUB_ENV}
 
-      # This actually builds the container image
+      # Build and sign the MSI-EC kernel module.
+      # Pull requests use a disposable key because repository secrets are unavailable
+      # to external contributors. Trusted builds use the enrolled CI signing key.
       - name: Build Image
         id: build-image
+        shell: bash
+        env:
+          MSI_EC_MODULE_SIGNING_KEY: ${{ secrets.MSI_EC_MODULE_SIGNING_KEY }}
         run: |
-          just build \
-            ${IMAGE_NAME} \
-            ${DEFAULT_TAG}
+          set -euo pipefail
+          umask 077
+
+          KEY_FILE="$RUNNER_TEMP/msi-ec-module-signing.key"
+          CERT_FILE="$RUNNER_TEMP/msi-ec-module-signing.der"
+
+          trap 'rm -f "$KEY_FILE" "$CERT_FILE"' EXIT
+
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            echo "Generating disposable signing credentials for pull-request build."
+            openssl req -x509 -newkey rsa:4096 -nodes \
+              -keyout "$KEY_FILE" \
+              -outform DER -out "$CERT_FILE" \
+              -days 1 \
+              -subj "/CN=MSI-EC CI Module Signing"
+          else
+            if [[ -z "${MSI_EC_MODULE_SIGNING_KEY:-}" ]]; then
+              echo "ERROR: MSI_EC_MODULE_SIGNING_KEY repository secret is missing."
+              exit 1
+            fi
+
+            printf '%s' "$MSI_EC_MODULE_SIGNING_KEY" > "$KEY_FILE"
+            cp build_files/msi-ec-ci-public.der "$CERT_FILE"
+            unset MSI_EC_MODULE_SIGNING_KEY
+          fi
+
+          export MSI_EC_MODULE_SIGNING_KEY_FILE="$KEY_FILE"
+          export MSI_EC_MODULE_SIGNING_CERT_FILE="$CERT_FILE"
+
+          just build "$IMAGE_NAME" "$DEFAULT_TAG"
 
       # This is optional, this provides smaller delta updates
       - name: Rechunk with rpm-ostree

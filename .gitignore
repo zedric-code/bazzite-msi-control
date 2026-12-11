@@ -4,3 +4,10 @@ output
 _build-*/**
 *_chunkah_*
 *_rpm-ostree_*
+
+# Signing keys
+cosign.key
+msi-ec-module-signing.pem
+
+# Local MSI-EC CI private key
+private_key.pem

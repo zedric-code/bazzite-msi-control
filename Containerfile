@@ -31,6 +31,8 @@ FROM ghcr.io/ublue-os/bazzite-nvidia-open:stable
 ## the following RUN directive does all the things required to run "build.sh" as recommended.
 
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
+    --mount=type=secret,id=msi_ec_key,target=/run/secrets/msi-ec.key,required=true \
+    --mount=type=secret,id=msi_ec_cert,target=/run/secrets/msi-ec.der,required=true \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \
     --mount=type=tmpfs,dst=/tmp \
