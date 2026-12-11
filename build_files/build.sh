@@ -47,6 +47,12 @@ case "$VERMAGIC" in
         ;;
 esac
 
+echo "MSI-EC module verification:"
+echo "  Kernel:    $KVER"
+echo "  Signer:    $SIGNER"
+echo "  Hash:      $HASHALGO"
+echo "  Vermagic:  $VERMAGIC"
+
 # Install the signed module into the image.
 install -D -m 0644 msi-ec.ko \
     "/usr/lib/modules/$KVER/extra/msi-ec/msi-ec.ko"
