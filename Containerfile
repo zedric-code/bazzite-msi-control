@@ -38,6 +38,27 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=tmpfs,dst=/tmp \
     /ctx/build.sh
 
+### FINAL IMAGE VERIFICATION
+## Verify the installed MSI-EC module in the final image.
+RUN set -eu; \
+    KVER="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' kernel-devel)"; \
+    MODULE="/usr/lib/modules/$KVER/extra/msi-ec/msi-ec.ko"; \
+    test -f "$MODULE"; \
+    test "$(modinfo -F version "$MODULE")" = "0.18"; \
+    test "$(modinfo -F signer "$MODULE")" = "MSI-EC CI Module Signing"; \
+    test "$(modinfo -F sig_hashalgo "$MODULE")" = "sha256"; \
+    VERMAGIC="$(modinfo -F vermagic "$MODULE")"; \
+    case "$VERMAGIC" in "$KVER "*) ;; *) echo "ERROR: Incorrect module vermagic: $VERMAGIC"; exit 1 ;; esac; \
+FOUND_MODULE="$(modinfo -k "$KVER" -n msi-ec)"; \
+test "$(readlink -f "$FOUND_MODULE")" = "$(readlink -f "$MODULE")"; \
+    echo "FINAL IMAGE VERIFICATION PASSED"; \
+    echo "Kernel: $KVER"; \
+    echo "Module: $MODULE"; \
+    echo "Version: 0.18"; \
+    echo "Signer: MSI-EC CI Module Signing"; \
+    echo "Signature: SHA256"; \
+    echo "Vermagic: $VERMAGIC"
+
 ### LINTING
 ## Verify final image and contents are correct.
 RUN bootc container lint
