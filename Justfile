@@ -96,7 +96,20 @@ sudoif command *args:
 build $target_image=image_name $tag=default_tag:
     #!/usr/bin/env bash
 
-    set -euox pipefail
+    set -euo pipefail
+
+    # Signing inputs can be overridden by CI; local builds use the enrolled CI key.
+    MSI_EC_MODULE_SIGNING_KEY_FILE="${MSI_EC_MODULE_SIGNING_KEY_FILE:-$HOME/msi-ec-ci-signing/private_key.pem}"
+    MSI_EC_MODULE_SIGNING_CERT_FILE="${MSI_EC_MODULE_SIGNING_CERT_FILE:-$HOME/msi-ec-ci-signing/public_key.der}"
+
+    test -r "$MSI_EC_MODULE_SIGNING_KEY_FILE" || {
+        echo "ERROR: MSI-EC module signing private key is not readable."
+        exit 1
+    }
+    test -r "$MSI_EC_MODULE_SIGNING_CERT_FILE" || {
+        echo "ERROR: MSI-EC module signing certificate is not readable."
+        exit 1
+    }
 
     BUILD_ARGS=()
     LABELS=()
@@ -124,7 +137,10 @@ build $target_image=image_name $tag=default_tag:
     # This actually builds the image!
     PODMAN_BUILD_ARGS=("${BUILD_ARGS[@]}" "${LABELS[@]}" --pull=newer --tag "${target_image}:${tag}" --file Containerfile)
 
-    podman build "${PODMAN_BUILD_ARGS[@]}" .
+    podman build \
+        --secret "id=msi_ec_key,src=${MSI_EC_MODULE_SIGNING_KEY_FILE}" \
+        --secret "id=msi_ec_cert,src=${MSI_EC_MODULE_SIGNING_CERT_FILE}" \
+        "${PODMAN_BUILD_ARGS[@]}" .
 
 # Split the image for smaller updates (New)!
 rechunk $target_image=image_name $tag=default_tag:
