@@ -39,8 +39,10 @@ RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     /ctx/build.sh
 
 ### FINAL IMAGE VERIFICATION
-## Verify the installed MSI-EC module in the final image.
+## Verify the installed MSI-EC module and configuration in the final image.
 RUN set -eu; \
+    test -f /etc/depmod.d/msi-ec.conf; \
+    test "$(cat /etc/depmod.d/msi-ec.conf)" = "override msi-ec * extra/msi-ec"; \
     KVER="$(rpm -q --qf '%{VERSION}-%{RELEASE}.%{ARCH}' kernel-devel)"; \
     MODULE="/usr/lib/modules/$KVER/extra/msi-ec/msi-ec.ko"; \
     test -f "$MODULE"; \
